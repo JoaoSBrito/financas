@@ -15,7 +15,7 @@ const lancamentoLinhaSchema = z.object({
   descricao: z.string(),
   data_compra: z.string().nullable(),
   total_parcelas: z.number().int(),
-  origem: z.enum(["app", "anterior_ao_app", "saldo_inicial", "importada", "recorrente"]),
+  origem: z.enum(["app", "anterior_ao_app", "saldo_inicial", "importada", "recorrente", "credito"]),
   categoria_id: z.uuid().nullable(),
   categoria_nome: z.string().nullable(),
 });
@@ -76,6 +76,17 @@ export async function listarLancamentosEntre(de: Mes, ate: Mes): Promise<Lancame
     .gte("mes", `${de}-01`)
     .lte("mes", `${ate}-01`);
   if (error) falhar("Não foi possível carregar os lançamentos", error);
+  return lancamentoLinhaSchema.array().parse(data).map(paraLancamento);
+}
+
+/** Lançamentos de uma fatura (cartão e mês): base da conciliação na importação. */
+export async function listarLancamentosDaFatura(cartaoId: string, mes: Mes): Promise<Lancamento[]> {
+  const { data, error } = await supabaseNavegador()
+    .from("lancamentos")
+    .select(COLUNAS)
+    .eq("cartao_id", cartaoId)
+    .eq("mes", `${mes}-01`);
+  if (error) falhar("Não foi possível carregar os lançamentos da fatura", error);
   return lancamentoLinhaSchema.array().parse(data).map(paraLancamento);
 }
 

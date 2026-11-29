@@ -113,12 +113,14 @@ export async function sincronizarFaturas(cartaoId: string, ateMes?: Mes): Promis
   const existentes = await listarFaturas(cartaoId);
   const faturaPorId = new Map(existentes.map((f) => [f.id, f]));
 
-  // Compras com data e onde está cada parcela hoje.
+  // Compras com data (salvo as importadas) e onde está cada parcela hoje.
   const { data: comprasBrutas, error: e1 } = await supabase
     .from("compras")
     .select("id, data_compra")
     .eq("cartao_id", cartaoId)
-    .not("data_compra", "is", null);
+    .not("data_compra", "is", null)
+    // Importadas e créditos ficam na fatura em que o banco cobrou: não são realocados pela data.
+    .not("origem", "in", "(importada,credito)");
   if (e1) falhar("Não foi possível carregar as compras", e1);
   const compras = compraComDataSchema.array().parse(comprasBrutas ?? []);
 
