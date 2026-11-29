@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   title: { default: "Lastro", template: "%s · Lastro" },
   applicationName: "Lastro",
   appleWebApp: { capable: true, title: "Lastro", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icon-192.png" },
+  // Ícones pelas convenções do Next (app/icon.svg e app/apple-icon.png): o endereço leva um
+  // código da versão, então o Safari não reaproveita uma imagem antiga do cache.
 };
 
 export const viewport: Viewport = {
