@@ -18,6 +18,8 @@ export interface ResumoFaturaProps {
   carregandoPagamento: boolean;
   onCorrigirDatas: () => void;
   onAlternarPagamento: () => void;
+  /** Importar o CSV do banco nesta fatura (não aparece em faturas pagas). */
+  onImportar?: () => void;
 }
 
 export function ResumoFatura({
@@ -27,7 +29,9 @@ export function ResumoFatura({
   carregandoPagamento,
   onCorrigirDatas,
   onAlternarPagamento,
+  onImportar,
 }: ResumoFaturaProps) {
+  const podeImportar = Boolean(onImportar) && situacao !== "paga";
   const s = SITUACAO[situacao];
   const pct = divisao.quantidade ? Math.round((divisao.conferidos / divisao.quantidade) * 100) : 0;
   const divisor = `1px solid ${paleta.divisor}`;
@@ -83,13 +87,33 @@ export function ResumoFatura({
         <BarraProgresso percentual={pct} tom="investimento" rotulo="Conferidos com o banco" detalhe={`${divisao.conferidos} de ${divisao.quantidade}`} />
       </Box>
 
-      <Box sx={{ gridColumn: "1 / -1", borderTop: divisor, p: { xs: "12px 16px 16px", md: "14px 24px" }, display: "grid", gridTemplateColumns: situacao !== "futura" ? "minmax(0, 3fr) minmax(0, 2fr)" : "minmax(0, 1fr)", gap: 2 }}>
+      <Box
+        sx={{
+          gridColumn: "1 / -1",
+          borderTop: divisor,
+          p: { xs: "12px 16px 16px", md: "14px 24px" },
+          display: "grid",
+          // Celular: pagamento em cima, as outras ações lado a lado. Desktop: tudo numa linha.
+          gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: situacao !== "futura" ? `minmax(0, 2fr)${podeImportar ? " minmax(0, 1fr)" : ""} minmax(0, 1fr)` : podeImportar ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)" },
+          gap: 2,
+        }}
+      >
         {situacao !== "futura" && (
-          <Button variant={situacao === "paga" ? "outlined" : "contained"} onClick={onAlternarPagamento} disabled={carregandoPagamento}>
+          <Button
+            variant={situacao === "paga" ? "outlined" : "contained"}
+            onClick={onAlternarPagamento}
+            disabled={carregandoPagamento}
+            sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}
+          >
             {situacao === "paga" ? "Desmarcar pagamento" : "Marcar como paga"}
           </Button>
         )}
-        <Button variant="outlined" onClick={onCorrigirDatas} aria-label="Corrigir datas desta fatura">
+        {podeImportar && (
+          <Button variant="outlined" onClick={onImportar} aria-label="Importar CSV do banco nesta fatura">
+            Importar CSV
+          </Button>
+        )}
+        <Button variant="outlined" onClick={onCorrigirDatas} aria-label="Corrigir datas desta fatura" sx={{ gridColumn: { xs: podeImportar ? "auto" : "1 / -1", md: "auto" } }}>
           Corrigir datas
         </Button>
       </Box>

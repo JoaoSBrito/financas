@@ -11,7 +11,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   dividirFatura,
   faturaDaCompra,
@@ -25,6 +25,8 @@ import {
 import { corDoCartao, fundoDoCartao, paleta, raio, semantica, tipografia } from "@financas/ui/tokens";
 import { CarregandoLista, CartaoFisico, EstadoErro, EstadoVazio, SecaoCard, Valor } from "@financas/ui";
 import { DialogoCorrigirData } from "@/componentes/DialogoCorrigirData";
+import { FolhaImportar } from "@/telas/importacao/FolhaImportar";
+import { useImportacao } from "@/stores/importacao";
 import { useCartoes, useCorrigirFatura } from "@/hooks/useCartoes";
 import { usePagamentoFatura } from "@/hooks/useContas";
 import { useLancamentos } from "@/hooks/useFaturas";
@@ -135,6 +137,13 @@ function ConteudoFaturas({ cartoes, faturas }: { cartoes: CartaoCompleto[]; fatu
   const corrigir = useCorrigirFatura(cartao.id);
   const [corrigindo, setCorrigindo] = useState<FaturaResumo | null>(null);
   const [editando, setEditando] = useState<Lancamento | null>(null);
+  const [importando, setImportando] = useState(false);
+  const rascunho = useImportacao((s) => s.rascunho);
+  const descartarRascunho = useImportacao((s) => s.descartar);
+  // O rascunho vem do sessionStorage: o aviso só aparece depois de montar no navegador.
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const emRevisao = montado && rascunho && cartoes.some((c) => c.id === rascunho.cartaoId) ? rascunho : null;
 
   function navegar(novo: { cartao?: string; mes?: Mes | null }) {
     const p = new URLSearchParams(params.toString());
@@ -152,6 +161,27 @@ function ConteudoFaturas({ cartoes, faturas }: { cartoes: CartaoCompleto[]; fatu
   return (
     <>
       <Cabecalho cartaoId={cartao.id} />
+
+      {emRevisao && (
+        <Box
+          component="section"
+          aria-label="Importação em revisão"
+          sx={{ mb: 3, p: "10px 16px", border: `1px solid ${paleta.divisor}`, borderRadius: `${raio.painel}px`, bgcolor: paleta.painel, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}
+        >
+          <Box sx={{ flex: 1, minWidth: 200 }}>
+            <Typography sx={{ fontSize: 15 }}>Importação em revisão</Typography>
+            <Typography variant="caption">
+              {emRevisao.nomeArquivo} · {cartoes.find((c) => c.id === emRevisao.cartaoId)!.nome} · fatura de {nomeDoMes(emRevisao.mes, false)} · nada foi gravado
+            </Typography>
+          </Box>
+          <Button variant="outlined" color="error" onClick={descartarRascunho}>
+            Descartar
+          </Button>
+          <Button component={Link} href={`/cartoes/${emRevisao.cartaoId}/importar?mes=${emRevisao.mes}`} variant="contained">
+            Continuar
+          </Button>
+        </Box>
+      )}
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(220px, 260px) minmax(0, 1fr)" }, gap: { xs: 3, md: 5 }, alignItems: "start" }}>
         {/* Cartões: carrossel no celular, coluna no desktop. */}
@@ -260,6 +290,7 @@ function ConteudoFaturas({ cartoes, faturas }: { cartoes: CartaoCompleto[]; fatu
             carregandoPagamento={desfazer.isPending}
             onCorrigirDatas={() => setCorrigindo(fatura)}
             onAlternarPagamento={() => (fatura.pagaEm ? desfazer.mutate(fatura.id) : setPagando(true))}
+            onImportar={() => setImportando(true)}
           />
 
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "flex-start" }}>
@@ -285,6 +316,8 @@ function ConteudoFaturas({ cartoes, faturas }: { cartoes: CartaoCompleto[]; fatu
 
         </Stack>
       </Box>
+
+      {importando && <FolhaImportar cartoes={cartoes} faturas={faturas} cartaoId={cartao.id} mes={mes} onFechar={() => setImportando(false)} />}
 
       {corrigindo && (
         <DialogoCorrigirData

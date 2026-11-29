@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CartaoCompleto, FaturaResumo } from "@/services/cartoes-mapeamento";
 import type { Lancamento } from "@/services/faturas";
+import { useImportacao } from "@/stores/importacao";
 import { TelaFaturas } from "./TelaFaturas";
 
 const conferir = vi.fn();
@@ -170,5 +171,26 @@ describe("TelaFaturas", () => {
     expect(normalizar(novembro.textContent)).toMatch(/R\$ [\d.,]+Aberta$/);
     const dezembro = within(meses).getByRole("button", { name: "Fatura de dezembro de 2026" });
     expect(normalizar(dezembro.textContent)).toMatch(/Estimada$/);
+  });
+
+  it("abre a importação do CSV na fatura escolhida", async () => {
+    const user = userEvent.setup();
+    render(<TelaFaturas />);
+    await user.click(screen.getByRole("button", { name: "Importar CSV do banco nesta fatura" }));
+    const folha = screen.getByRole("dialog", { name: "Importar fatura" });
+    expect(within(folha).getByRole("combobox", { name: "Cartão" })).toHaveTextContent("XP");
+    expect(within(folha).getByRole("button", { name: "Escolher arquivo CSV" })).toBeInTheDocument();
+  });
+
+  it("avisa que há uma importação em revisão e deixa continuar ou descartar", async () => {
+    const user = userEvent.setup();
+    useImportacao.getState().iniciar({ cartaoId: xp.id, mes: "2026-11", nomeArquivo: "fatura-xp.csv", encoding: "utf-8", texto: "x" });
+    render(<TelaFaturas />);
+    const aviso = await screen.findByRole("region", { name: "Importação em revisão" });
+    expect(normalizar(aviso.textContent)).toContain("fatura-xp.csv · XP · fatura de novembro · nada foi gravado");
+    expect(within(aviso).getByRole("link", { name: "Continuar" })).toHaveAttribute("href", `/cartoes/${xp.id}/importar?mes=2026-11`);
+    await user.click(within(aviso).getByRole("button", { name: "Descartar" }));
+    expect(useImportacao.getState().rascunho).toBeNull();
+    expect(screen.queryByRole("region", { name: "Importação em revisão" })).not.toBeInTheDocument();
   });
 });
